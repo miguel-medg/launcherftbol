@@ -1,0 +1,3 @@
+Opcional: si pones aqui PNGs con estos nombres, se usan en lugar de los logos que baja ESPN:
+ligamx.png champions.png libertadores.png premier.png laliga.png concacaf.png
+(PNG con fondo transparente, unos 512 px de alto, de preferencia version clara para fondo oscuro)

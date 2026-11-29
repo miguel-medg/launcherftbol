@@ -39,6 +39,42 @@ object Images {
         }
     }
 
+    /** Logo de competicion: primero assets/logos/<id>.png, si no, el que publica ESPN. */
+    fun loadLeague(ctx: Context, id: String, view: ImageView) {
+        view.setImageDrawable(null)
+        val key = "L:$id"
+        view.tag = key
+        val hit = cache.get(key)
+        if (hit != null) { view.setImageBitmap(hit); return }
+        val app = ctx.applicationContext
+        pool.execute {
+            var bmp: Bitmap? = null
+            try {
+                app.assets.open("logos/$id.png").use { bmp = decode(it.readBytes()) }
+            } catch (e: Exception) { }
+            if (bmp == null) {
+                val u = Api.leagueLogos[id]
+                if (u != null) bmp = fetch(u)
+            }
+            val b = bmp
+            if (b != null) {
+                cache.put(key, b)
+                main.post { if (view.tag == key) view.setImageBitmap(b) }
+            }
+        }
+    }
+
+    private fun decode(bytes: ByteArray): Bitmap? {
+        val o = BitmapFactory.Options()
+        o.inJustDecodeBounds = true
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
+        var s = 1
+        while (o.outWidth / (s * 2) >= 128) s *= 2
+        val o2 = BitmapFactory.Options()
+        o2.inSampleSize = s
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o2)
+    }
+
     private fun fetch(url: String): Bitmap? {
         return try {
             val f = File(dir, Integer.toHexString(url.hashCode()))
@@ -54,14 +90,7 @@ object Images {
                 f.writeBytes(b)
                 b
             }
-            val o = BitmapFactory.Options()
-            o.inJustDecodeBounds = true
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
-            var s = 1
-            while (o.outWidth / (s * 2) >= 128) s *= 2
-            val o2 = BitmapFactory.Options()
-            o2.inSampleSize = s
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o2)
+            decode(bytes)
         } catch (e: Exception) {
             null
         }

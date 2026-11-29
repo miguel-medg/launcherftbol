@@ -53,6 +53,23 @@ fun startOfDay(ms: Long): Long {
 class FetchResult(val matches: List<Match>, val ok: Int, val failed: List<String>)
 
 object Api {
+    val leagueLogos = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    private fun grabLogo(root: JSONObject, leagueId: String) {
+        val logos = root.optJSONArray("leagues")?.optJSONObject(0)?.optJSONArray("logos") ?: return
+        var first = ""
+        var dark = ""
+        for (i in 0 until logos.length()) {
+            val l = logos.getJSONObject(i)
+            val href = l.optString("href", "")
+            if (first.isEmpty()) first = href
+            val rel = l.optJSONArray("rel")
+            if (rel != null) for (k in 0 until rel.length()) if (rel.optString(k) == "dark") dark = href
+        }
+        val u = if (dark.isNotEmpty()) dark else first
+        if (u.isNotEmpty()) leagueLogos[leagueId] = u
+    }
+
     private fun http(url: String): String? {
         return try {
             val c = URL(url).openConnection() as HttpURLConnection
@@ -89,7 +106,9 @@ object Api {
 
     private fun parse(json: String, leagueId: String): List<Match> {
         val out = ArrayList<Match>()
-        val events = JSONObject(json).optJSONArray("events") ?: return out
+        val root = JSONObject(json)
+        grabLogo(root, leagueId)
+        val events = root.optJSONArray("events") ?: return out
         for (i in 0 until events.length()) {
             val e = events.getJSONObject(i)
             val comp = e.optJSONArray("competitions")?.optJSONObject(0) ?: continue
